@@ -2,38 +2,49 @@ const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = (a, b) => ((b - a) / a) * 100;
 const signed = (p) => `${p >= 0 ? "▲" : "▼"} %${fmt(Math.abs(p))}`;
-const series = () => (cur === "btc" ? btc : data);
-const digits = (d) => (cur === "btc" ? 0 : d);
+const COINS = ["btc", "xrp", "shib", "doge"];
+const isCoin = (c) => COINS.includes(c);
+const series = () => (isCoin(cur) ? coins[cur] : data);
+// Büyük fiyatlar küsuratsız, 1 liranın altındakiler anlamlı basamaklarla yazılır.
+const money = (n, d = 2) => {
+  if (n >= 10000) return fmt(n, 0);
+  if (n > 0 && n < 1) return n.toLocaleString("tr-TR", { maximumSignificantDigits: 4 });
+  return fmt(n, d);
+};
 const day = (s) => new Date(s + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
 
 let data = null; // [{date, usd, eur}]
-let btc = null; // [{date, btc}], TL
+const coins = {}; // { btc: [{date, btc}], ... }, TL
 let cur = "usd", days = 30, points = [];
 
 function load() {
   try { data = JSON.parse(localStorage.getItem("kur")); } catch { data = null; }
-  try { btc = JSON.parse(localStorage.getItem("btc")); } catch { btc = null; }
-}
-
-async function fetchBitcoin() {
-  try {
-    const res = await fetch("https://data-api.binance.vision/api/v3/klines?symbol=BTCTRY&interval=1d&limit=370", { cache: "no-store", signal: AbortSignal.timeout(15000) });
-    if (!res.ok) throw new Error(res.status);
-    const list = (await res.json()).map((k) => ({ date: new Date(k[0]).toISOString().slice(0, 10), btc: Number(k[4]) })).filter((r) => r.btc > 0);
-    if (list.length < 2) throw new Error("veri yok");
-    btc = list;
-    try { localStorage.setItem("btc", JSON.stringify(btc)); } catch {}
-    return true;
-  } catch {
-    return false;
+  for (const c of COINS) {
+    try { coins[c] = JSON.parse(localStorage.getItem(c)); } catch { coins[c] = null; }
   }
 }
 
-let btcOk = true, fiatOk = true;
+async function fetchCoin(c) {
+  try {
+    const res = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${c.toUpperCase()}TRY&interval=1d&limit=370`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw new Error(res.status);
+    const list = (await res.json()).map((k) => ({ date: new Date(k[0]).toISOString().slice(0, 10), [c]: Number(k[4]) })).filter((r) => r[c] > 0);
+    if (list.length < 2) throw new Error("veri yok");
+    coins[c] = list;
+    try { localStorage.setItem(c, JSON.stringify(list)); } catch {}
+    coinOk[c] = true;
+  } catch {
+    coinOk[c] = false;
+  }
+  render();
+}
+
+const coinOk = { btc: true, xrp: true, shib: true, doge: true };
+let fiatOk = true;
 
 async function fetchRates() {
   $("reload").classList.add("spin");
-  const bitcoin = fetchBitcoin().then((ok) => { btcOk = ok; render(); });
+  const crypto = Promise.all(COINS.map(fetchCoin));
   fiatOk = true;
   try {
     const start = new Date(Date.now() - 370 * 864e5).toISOString().slice(0, 10);
@@ -51,14 +62,14 @@ async function fetchRates() {
     fiatOk = false;
   }
   render();
-  await bitcoin;
+  await crypto;
   $("reload").classList.remove("spin");
 }
 
 function render() {
   convert();
   const all = series();
-  const ok = cur === "btc" ? btcOk : fiatOk;
+  const ok = isCoin(cur) ? coinOk[cur] : fiatOk;
   if (!all) {
     $("status").textContent = ok ? "Yükleniyor…" : "Kur alınamadı, tekrar deneyin";
     $("pair").textContent = "1 " + cur.toUpperCase();
@@ -76,8 +87,8 @@ function render() {
   const period = pct(values[0], values[values.length - 1]);
   $("status").textContent = ok ? "Son veri: " + day(last.date) : "Bağlantı yok, kayıtlı kur gösteriliyor";
   showPoint(last, pct(prev[cur], last[cur]), "günlük");
-  $("min").textContent = fmt(Math.min(...values), digits(2));
-  $("max").textContent = fmt(Math.max(...values), digits(2));
+  $("min").textContent = money(Math.min(...values));
+  $("max").textContent = money(Math.max(...values));
   $("period").textContent = signed(period);
   $("period").className = period >= 0 ? "up" : "down";
   draw(values);
@@ -85,7 +96,7 @@ function render() {
 
 function showPoint(point, change, note) {
   $("pair").textContent = `1 ${cur.toUpperCase()} · ${day(point.date)}`;
-  $("price").textContent = "₺" + fmt(point[cur], digits(4));
+  $("price").textContent = "₺" + money(point[cur], 4);
   $("change").textContent = `${signed(change)} ${note}`;
   $("change").className = change >= 0 ? "up" : "down";
 }
@@ -136,12 +147,12 @@ function convert() {
     try: 1,
     usd: data?.[data.length - 1].usd,
     eur: data?.[data.length - 1].eur,
-    btc: btc?.[btc.length - 1].btc,
   };
+  for (const c of COINS) inTry[c] = coins[c]?.[coins[c].length - 1][c];
   const to = $("to").value;
   const value = (amount * inTry[$("from").value]) / inTry[to];
   if (!Number.isFinite(value)) { $("result").value = ""; return; }
-  $("result").value = to === "btc" ? value.toLocaleString("tr-TR", { maximumFractionDigits: 8 }) : fmt(value);
+  $("result").value = isCoin(to) ? value.toLocaleString("tr-TR", { maximumFractionDigits: 8 }) : value > 0 && value < 1 ? money(value) : fmt(value);
 }
 
 function select(button, group) {

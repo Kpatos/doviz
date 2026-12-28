@@ -14,6 +14,9 @@
 :root{--a:#34d399;--a2:#22d3ee;--muted:#8b93a7;--card:rgba(255,255,255,.055);--line:rgba(255,255,255,.09)}
 body.eur{--a:#a78bfa;--a2:#f472b6}
 body.btc{--a:#f7931a;--a2:#fbbf24}
+body.xrp{--a:#38bdf8;--a2:#818cf8}
+body.shib{--a:#fb7185;--a2:#fb923c}
+body.doge{--a:#eab308;--a2:#fde047}
 #clear{display:block;width:100%;margin-top:12px;padding:13px;border-radius:14px;background:var(--line);font-weight:600}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 body{font-family:system-ui,sans-serif;background:#0b0f1a;color:#f3f5fb;min-height:100vh;padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 24px);overflow-x:hidden;font-variant-numeric:tabular-nums}
@@ -25,7 +28,9 @@ button,input,select{font:inherit;color:inherit;border:0;background:none}
 button{cursor:pointer}
 #reload{width:42px;height:42px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:20px}
 .spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-.tabs,.ranges{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:5px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr)}
+.ranges{display:flex}
+.tabs,.ranges{gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:5px}
 .tabs button,.ranges button{flex:1;padding:10px;border-radius:12px;color:var(--muted);font-weight:600}
 button.on{background:linear-gradient(135deg,var(--a),var(--a2));color:#08111a}
 .card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;margin-top:14px}
@@ -56,12 +61,13 @@ option{background:#151a28}
 }
 button:hover{filter:brightness(1.2)}
 button:focus-visible,select:focus-visible,.field:focus-within{outline:2px solid var(--a);outline-offset:2px}
+@media (min-width:860px){.tabs{grid-template-columns:repeat(6,1fr)}}
 </style>
 </head>
 <body>
 <main>
   <header><div><h1>Döviz Kuru</h1><p id="status">Yükleniyor…</p></div><button id="reload" aria-label="Yenile">⟳</button></header>
-  <nav class="tabs"><button data-cur="usd" class="on">$ Dolar</button><button data-cur="eur">€ Euro</button><button data-cur="btc">₿ Bitcoin</button></nav>
+  <nav class="tabs"><button data-cur="usd" class="on">$ Dolar</button><button data-cur="eur">€ Euro</button><button data-cur="btc">₿ Bitcoin</button><button data-cur="xrp">✕ Ripple</button><button data-cur="shib">🐕 Shiba</button><button data-cur="doge">Ð Doge</button></nav>
   <section class="card graph">
     <p class="label" id="pair">1 USD</p>
     <p id="price">—</p>
@@ -76,9 +82,9 @@ button:focus-visible,select:focus-visible,.field:focus-within{outline:2px solid 
   </section>
   <section class="card convert">
     <p class="label">Çevirici</p>
-    <div class="field"><input id="amount" inputmode="decimal" value="100" aria-label="Miktar"><select id="from" aria-label="Kaynak"><option value="usd">USD</option><option value="eur">EUR</option><option value="btc">BTC</option><option value="try">TL</option></select></div>
+    <div class="field"><input id="amount" inputmode="decimal" value="100" aria-label="Miktar"><select id="from" aria-label="Kaynak"><option value="usd">USD</option><option value="eur">EUR</option><option value="btc">BTC</option><option value="xrp">XRP</option><option value="shib">SHIB</option><option value="doge">DOGE</option><option value="try">TL</option></select></div>
     <button id="swap" aria-label="Ters çevir">⇅</button>
-    <div class="field"><input id="result" readonly aria-label="Sonuç"><select id="to" aria-label="Hedef"><option value="try">TL</option><option value="usd">USD</option><option value="eur">EUR</option><option value="btc">BTC</option></select></div>
+    <div class="field"><input id="result" readonly aria-label="Sonuç"><select id="to" aria-label="Hedef"><option value="try">TL</option><option value="usd">USD</option><option value="eur">EUR</option><option value="btc">BTC</option><option value="xrp">XRP</option><option value="shib">SHIB</option><option value="doge">DOGE</option></select></div>
     <button id="clear">✕ Temizle</button>
   </section>
 </main>
